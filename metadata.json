@@ -1,0 +1,6 @@
+{
+  "name": "Folio",
+  "description": "Private on-device document reader, instant full-text search engine, rich-text editor, and converter for PDF, Word (.docx), Text, Markdown, CSV, and scanned OCR documents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
