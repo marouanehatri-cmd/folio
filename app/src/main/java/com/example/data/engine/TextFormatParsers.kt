@@ -1,7 +1,7 @@
 package com.example.data.engine
 
-import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -18,6 +18,11 @@ data class ParsedTextDocument(
 object TextFormatParsers {
 
     fun readPlainFile(file: File): ParsedTextDocument {
+        if (FileContentDetector.isLikelyBinary(file)) {
+            throw UnsupportedBinaryFileException(
+                "This file contains binary data and cannot be read as plain text."
+            )
+        }
         val raw = readTextSmart(file)
         val trimmed = raw.replace("\r\n", "\n").trim()
         val words = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
@@ -105,8 +110,9 @@ object TextFormatParsers {
     }
 
     private fun extractXmlTextBlocks(bytes: ByteArray, blockTags: Set<String>): String {
-        val parser = Xml.newPullParser()
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+        val factory = XmlPullParserFactory.newInstance()
+        factory.isNamespaceAware = true
+        val parser = factory.newPullParser()
         parser.setInput(ByteArrayInputStream(bytes), "UTF-8")
         val lines = mutableListOf<String>()
         val buf = StringBuilder()
@@ -257,6 +263,11 @@ object TextFormatParsers {
     fun readTextSmart(file: File): String {
         val bytes = file.readBytes()
         if (bytes.isEmpty()) return ""
+        if (FileContentDetector.isLikelyBinary(bytes)) {
+            throw UnsupportedBinaryFileException(
+                "This file contains binary data and cannot be read as plain text."
+            )
+        }
         val hasUtf8Bom = bytes.size >= 3 &&
             bytes[0] == 0xEF.toByte() &&
             bytes[1] == 0xBB.toByte() &&

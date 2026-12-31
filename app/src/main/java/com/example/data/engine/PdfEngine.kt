@@ -33,14 +33,14 @@ object PdfEngine {
 
     suspend fun extractText(file: File, allowOcrFallback: Boolean = true): ParsedPdf {
         var pageCount = 1
-        var extracted = ""
+        val pageTexts = mutableListOf<String>()
 
         val loadedDoc = runCatching { PDDocument.load(file) }.getOrElse { err ->
             val msg = err.message.orEmpty()
             if (msg.contains("decrypt", ignoreCase = true) || msg.contains("password", ignoreCase = true)) {
                 throw IllegalStateException("This PDF is password-protected and cannot be indexed locally.")
             }
-            throw err
+            throw IllegalStateException("This PDF could not be parsed (${err.message ?: "invalid structure"}).")
         }
 
         loadedDoc.use { doc ->
@@ -48,7 +48,21 @@ object PdfEngine {
             val stripper = PDFTextStripper().apply {
                 sortByPosition = true
             }
-            extracted = runCatching { stripper.getText(doc) }.getOrDefault("").trim()
+            for (pageNumber in 1..doc.numberOfPages) {
+                stripper.startPage = pageNumber
+                stripper.endPage = pageNumber
+                val rawPage = runCatching { stripper.getText(doc) }.getOrDefault("")
+                val cleaned = normalizePdfWhitespace(rawPage)
+                if (cleaned.isNotBlank()) {
+                    pageTexts.add(cleaned)
+                }
+            }
+        }
+
+        val extracted = if (pageTexts.size > 1) {
+            pageTexts.joinToString("\n\n---\n\n")
+        } else {
+            pageTexts.firstOrNull().orEmpty()
         }
 
         if (allowOcrFallback && extracted.length < 25 && pageCount > 0) {
@@ -59,7 +73,7 @@ object PdfEngine {
         }
 
         return ParsedPdf(
-            text = normalizePdfWhitespace(extracted),
+            text = extracted.trim(),
             pageCount = pageCount,
             usedOcrFallback = false,
         )

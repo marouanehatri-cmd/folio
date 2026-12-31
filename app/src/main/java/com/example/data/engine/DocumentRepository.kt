@@ -74,22 +74,31 @@ class DocumentRepository(
     suspend fun importFromUri(uri: Uri): Result<DocumentEntity> = withContext(Dispatchers.IO) {
         runCatching {
             val (displayName, mimeType) = resolveUriMetadata(uri)
-            val format = DocumentFormat.detect(displayName, mimeType)
-            val extension = displayName.substringAfterLast('.', format.extension).ifBlank { format.extension }
-            val storedFile = File(documentsDir, "${UUID.randomUUID()}.$extension")
+            val tempFile = File(documentsDir, "${UUID.randomUUID()}.tmp")
 
             val inputStream = context.contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("Could not open the selected file.")
             inputStream.use { input ->
-                FileOutputStream(storedFile).use { output ->
+                FileOutputStream(tempFile).use { output ->
                     input.copyTo(output)
                 }
             }
 
-            if (storedFile.length() == 0L) {
-                storedFile.delete()
+            if (tempFile.length() == 0L) {
+                tempFile.delete()
                 throw IllegalStateException("The selected file is empty.")
             }
+
+            // Detect TRUE format from magic bytes & container contents, never trusting extension/MIME alone
+            val format = try {
+                FileContentDetector.detectFormat(tempFile, displayName, mimeType)
+            } catch (e: Throwable) {
+                tempFile.delete()
+                throw e
+            }
+
+            val storedFile = File(documentsDir, "${tempFile.nameWithoutExtension}.${format.extension}")
+            val finalFile = if (tempFile.renameTo(storedFile)) storedFile else tempFile
 
             val title = displayName
                 .substringBeforeLast('.')
@@ -98,17 +107,60 @@ class DocumentRepository(
                 .trim()
                 .ifBlank { "Untitled Document" }
 
-            val entity = parseStoredFileToEntity(
-                file = storedFile,
-                title = title,
-                originalFileName = displayName,
-                format = format,
-                mimeType = mimeType ?: format.mimeType,
-            )
+            val entity = try {
+                parseStoredFileToEntity(
+                    file = finalFile,
+                    title = title,
+                    originalFileName = displayName,
+                    format = format,
+                    mimeType = format.mimeType,
+                )
+            } catch (e: Throwable) {
+                finalFile.delete()
+                throw e
+            }
             val id = dao.insertDocument(entity)
             entity.copy(id = id)
         }
     }
+
+    /**
+     * Re-detects and re-extracts an existing library item if it was previously imported
+     * with raw binary garbage (such as a PPTX mislabeled as .pdf).
+     */
+    suspend fun repairCorruptedDocumentIfNeeded(doc: DocumentEntity): DocumentEntity =
+        withContext(Dispatchers.IO) {
+            val path = doc.localFilePath ?: return@withContext doc
+            val file = File(path)
+            if (!file.exists() || file.length() == 0L) return@withContext doc
+            val needsRepair = FileContentDetector.looksLikeRawBinaryText(doc.editableContent) ||
+                FileContentDetector.looksLikeRawBinaryText(doc.plainText)
+            if (!needsRepair) return@withContext doc
+
+            runCatching {
+                val trueFormat = FileContentDetector.detectFormat(file, doc.originalFileName, doc.mimeType)
+                val parsed = parseStoredFileToEntity(
+                    file = file,
+                    title = doc.title,
+                    originalFileName = doc.originalFileName,
+                    format = trueFormat,
+                    mimeType = trueFormat.mimeType,
+                )
+                val updated = doc.copy(
+                    format = parsed.format,
+                    formatLabel = parsed.formatLabel,
+                    mimeType = parsed.mimeType,
+                    editableContent = parsed.editableContent,
+                    plainText = parsed.plainText,
+                    tags = if (doc.tags.isNotBlank()) doc.tags else parsed.tags,
+                    wordCount = parsed.wordCount,
+                    pageCount = parsed.pageCount,
+                    modifiedAt = System.currentTimeMillis(),
+                )
+                dao.insertDocument(updated)
+                updated
+            }.getOrDefault(doc)
+        }
 
     suspend fun importScannedImageFile(imageFile: File, customTitle: String? = null): Result<DocumentEntity> =
         withContext(Dispatchers.IO) {
@@ -391,6 +443,20 @@ class DocumentRepository(
                 plainText = parsed.plainText
                 pageCount = parsed.pageEstimate
             }
+            DocumentFormat.PPTX -> {
+                val parsed = OfficeZipParsers.readPptx(file)
+                editableContent = parsed.markdown
+                plainText = parsed.plainText
+                pageCount = parsed.pageCount
+                tags = "slides,pptx"
+            }
+            DocumentFormat.XLSX -> {
+                val parsed = OfficeZipParsers.readXlsx(file)
+                editableContent = parsed.csvText
+                plainText = parsed.plainText
+                pageCount = parsed.sheetCount
+                tags = "sheet,xlsx"
+            }
             DocumentFormat.HTML -> {
                 val parsed = TextFormatParsers.readHtmlFile(file)
                 editableContent = parsed.editableContent
@@ -438,6 +504,13 @@ class DocumentRepository(
                 }
                 pageCount = parsed.pageEstimate
             }
+        }
+
+        // Final safety net: never persist raw binary bytes as readable text
+        if (FileContentDetector.looksLikeRawBinaryText(plainText)) {
+            throw UnsupportedBinaryFileException(
+                "Could not extract clean text from this binary file."
+            )
         }
 
         val words = DocumentFormatters.countWords(plainText)

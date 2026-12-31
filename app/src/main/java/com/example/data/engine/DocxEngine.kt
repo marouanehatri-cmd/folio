@@ -1,7 +1,7 @@
 package com.example.data.engine
 
-import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -26,9 +26,10 @@ object DocxEngine {
         ZipInputStream(FileInputStream(file)).use { zip ->
             var entry: ZipEntry? = zip.nextEntry
             while (entry != null) {
-                when (entry.name) {
-                    "word/document.xml" -> documentXmlBytes = zip.readBytes()
-                    "word/numbering.xml" -> hasNumbering = true
+                val normalized = entry.name.replace('\\', '/')
+                when {
+                    normalized.equals("word/document.xml", ignoreCase = true) -> documentXmlBytes = zip.readBytes()
+                    normalized.equals("word/numbering.xml", ignoreCase = true) -> hasNumbering = true
                 }
                 zip.closeEntry()
                 entry = zip.nextEntry
@@ -50,8 +51,9 @@ object DocxEngine {
     }
 
     private fun parseDocumentXml(xmlBytes: ByteArray, hasNumbering: Boolean): String {
-        val parser = Xml.newPullParser()
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+        val factory = XmlPullParserFactory.newInstance()
+        factory.isNamespaceAware = true
+        val parser = factory.newPullParser()
         parser.setInput(ByteArrayInputStream(xmlBytes), "UTF-8")
 
         val outputLines = mutableListOf<String>()
@@ -173,9 +175,9 @@ object DocxEngine {
                             val v = parser.getAttributeValue(W_NS, "val")
                             runUnderline = v != "none" && v != "0"
                         }
-                        "t" -> if (inRun) inText = true
-                        "tab" -> if (inRun) currentRun.append("\t")
-                        "br" -> if (inRun) currentRun.append("\n")
+                        "t" -> if (inRun || inParagraph) inText = true
+                        "tab" -> if (inRun || inParagraph) currentRun.append("\t")
+                        "br" -> if (inRun || inParagraph) currentRun.append("\n")
                     }
                 }
                 XmlPullParser.TEXT -> {

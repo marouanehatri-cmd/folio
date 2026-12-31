@@ -93,6 +93,7 @@ import com.example.ui.components.FormatStamp
 import com.example.ui.components.MarkdownReaderView
 import com.example.ui.components.PdfPageViewer
 import com.example.ui.components.RenameDialog
+import com.example.ui.components.SlidePageViewer
 import com.example.ui.components.TagsDialog
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.NewsreaderFontFamily
@@ -163,12 +164,12 @@ fun DocumentDetailScreen(
 
     val availableModes = remember(doc.docFormat) {
         when (doc.docFormat) {
-            DocumentFormat.PDF -> listOf(
+            DocumentFormat.PDF, DocumentFormat.PPTX -> listOf(
                 DetailViewMode.ORIGINAL to "Pages",
                 DetailViewMode.READ to "Read",
                 DetailViewMode.EDIT to "Edit",
             )
-            DocumentFormat.CSV -> listOf(
+            DocumentFormat.CSV, DocumentFormat.XLSX -> listOf(
                 DetailViewMode.ORIGINAL to "Table",
                 DetailViewMode.EDIT to "Raw CSV",
             )
@@ -474,7 +475,11 @@ fun DocumentDetailScreen(
                 DetailViewMode.ORIGINAL -> {
                     when (doc.docFormat) {
                         DocumentFormat.PDF -> PdfPageViewer(filePath = doc.localFilePath)
-                        DocumentFormat.CSV -> CsvTableViewer(
+                        DocumentFormat.PPTX -> SlidePageViewer(
+                            content = state.draftContent,
+                            fontScale = state.readingFontScale,
+                        )
+                        DocumentFormat.CSV, DocumentFormat.XLSX -> CsvTableViewer(
                             csvContent = state.draftContent,
                             editable = true,
                             onContentChange = onDraftChange,
@@ -571,7 +576,10 @@ fun DocumentDetailScreen(
                     }
                 }
                 DetailViewMode.EDIT -> {
-                    val isCodeOrCsv = doc.docFormat == DocumentFormat.CSV || doc.docFormat == DocumentFormat.JSON || doc.docFormat == DocumentFormat.XML
+                    val isCodeOrCsv = doc.docFormat == DocumentFormat.CSV ||
+                        doc.docFormat == DocumentFormat.XLSX ||
+                        doc.docFormat == DocumentFormat.JSON ||
+                        doc.docFormat == DocumentFormat.XML
                     Column(modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier

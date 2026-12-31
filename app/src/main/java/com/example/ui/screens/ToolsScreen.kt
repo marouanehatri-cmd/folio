@@ -96,7 +96,7 @@ fun ToolsScreen(
                         ToolActionRow(
                             icon = Icons.Outlined.FolderOpen,
                             title = stringResource(R.string.action_import_files),
-                            subtitle = "PDF, DOCX, TXT, MD, CSV, HTML, RTF, ODT, EPUB",
+                            subtitle = "PDF, DOCX, PPTX, XLSX, TXT, MD, CSV, HTML, RTF, ODT, EPUB",
                             onClick = onImportFiles,
                             testTag = "tools_import_row",
                         )

@@ -221,12 +221,11 @@ fun DocumentListCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val pageOrWord = if (document.docFormat == DocumentFormat.PDF && document.pageCount > 1) {
-                        "${document.pageCount} pg"
-                    } else if (document.wordCount > 0) {
-                        "${document.wordCount} w"
-                    } else {
-                        document.docFormat.shortBadge
+                    val pageOrWord = when {
+                        document.docFormat == DocumentFormat.PDF && document.pageCount > 1 -> "${document.pageCount} pg"
+                        document.docFormat == DocumentFormat.PPTX && document.pageCount >= 1 -> "${document.pageCount} sl"
+                        document.wordCount > 0 -> "${document.wordCount} w"
+                        else -> document.docFormat.shortBadge
                     }
                     Text(
                         text = "$pageOrWord · ${DocumentFormatters.formatBytes(document.sizeBytes)} · ${DocumentFormatters.formatRelativeShort(document.modifiedAt)}",

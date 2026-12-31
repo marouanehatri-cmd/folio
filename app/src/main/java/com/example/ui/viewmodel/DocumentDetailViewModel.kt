@@ -75,9 +75,24 @@ class DocumentDetailViewModel(
             initializedFromDb = true
             _draftContent.value = doc.editableContent
             _mode.value = when (doc.docFormat) {
-                DocumentFormat.PDF, DocumentFormat.CSV -> DetailViewMode.ORIGINAL
+                DocumentFormat.PDF, DocumentFormat.PPTX, DocumentFormat.CSV, DocumentFormat.XLSX -> DetailViewMode.ORIGINAL
                 DocumentFormat.IMAGE_OCR -> if (doc.editableContent.isBlank()) DetailViewMode.SCAN_IMAGE else DetailViewMode.READ
                 else -> if (doc.editableContent.isBlank()) DetailViewMode.EDIT else DetailViewMode.READ
+            }
+            if (com.example.data.engine.FileContentDetector.looksLikeRawBinaryText(doc.editableContent) ||
+                com.example.data.engine.FileContentDetector.looksLikeRawBinaryText(doc.plainText)
+            ) {
+                viewModelScope.launch {
+                    val repaired = repository.repairCorruptedDocumentIfNeeded(doc)
+                    if (repaired.editableContent != _draftContent.value &&
+                        !com.example.data.engine.FileContentDetector.looksLikeRawBinaryText(repaired.editableContent)
+                    ) {
+                        _draftContent.value = repaired.editableContent
+                        _hasUnsavedChanges.value = false
+                        _saveStatus.value = "Saved"
+                        _historyVersion.value++
+                    }
+                }
             }
         }
         DocumentDetailUiState(

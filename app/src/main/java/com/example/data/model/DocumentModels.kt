@@ -31,6 +31,22 @@ enum class DocumentFormat(
         canExportTo = true,
         filterGroup = LibraryFilter.WORD,
     ),
+    PPTX(
+        extension = "pptx",
+        displayName = "PowerPoint Presentation",
+        shortBadge = "PPTX",
+        mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        canExportTo = false,
+        filterGroup = LibraryFilter.OTHER,
+    ),
+    XLSX(
+        extension = "xlsx",
+        displayName = "Excel Spreadsheet",
+        shortBadge = "XLSX",
+        mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        canExportTo = false,
+        filterGroup = LibraryFilter.CSV,
+    ),
     TXT(
         extension = "txt",
         displayName = "Plain Text",
@@ -116,9 +132,9 @@ enum class DocumentFormat(
         PDF -> extended.stampPdf to extended.stampPdfBg
         DOCX -> extended.stampWord to extended.stampWordBg
         TXT, MARKDOWN, JSON -> extended.stampText to extended.stampTextBg
-        CSV -> extended.stampCsv to extended.stampCsvBg
+        CSV, XLSX -> extended.stampCsv to extended.stampCsvBg
         IMAGE_OCR -> extended.stampOcr to extended.stampOcrBg
-        HTML, RTF, ODT, EPUB, XML -> extended.stampOther to extended.stampOtherBg
+        PPTX, HTML, RTF, ODT, EPUB, XML -> extended.stampOther to extended.stampOtherBg
     }
 
     companion object {
@@ -134,6 +150,8 @@ enum class DocumentFormat(
             return when {
                 ext == "pdf" || mime == "application/pdf" -> PDF
                 ext == "docx" || mime.contains("wordprocessingml") -> DOCX
+                ext == "pptx" || mime.contains("presentationml") -> PPTX
+                ext == "xlsx" || mime.contains("spreadsheetml") -> XLSX
                 ext == "md" || ext == "markdown" || mime == "text/markdown" -> MARKDOWN
                 ext == "csv" || mime == "text/csv" || mime == "text/comma-separated-values" -> CSV
                 ext == "html" || ext == "htm" || mime == "text/html" -> HTML
@@ -142,7 +160,7 @@ enum class DocumentFormat(
                 ext == "epub" || mime.contains("epub") -> EPUB
                 ext == "json" || mime == "application/json" -> JSON
                 ext == "xml" || mime == "application/xml" || mime == "text/xml" -> XML
-                ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "heic") || mime.startsWith("image/") -> IMAGE_OCR
+                ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "heic", "gif") || mime.startsWith("image/") -> IMAGE_OCR
                 else -> TXT
             }
         }
