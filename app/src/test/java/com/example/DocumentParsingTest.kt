@@ -174,6 +174,39 @@ class DocumentParsingTest {
         assertFalse(FileContentDetector.looksLikeRawBinaryText("Slide 1\nClean readable presentation text."))
     }
 
+    @Test
+    fun `pdf and docx inline formatting safely handle overlapping asterisks and edge markdown tokens`() {
+        val edgeCases = listOf(
+            "*****",
+            "****",
+            "***",
+            "**",
+            "<u></u>",
+            "Section ***** divider and ***bold italic*** plus **bold** and *italic*",
+        )
+        for (line in edgeCases) {
+            val spanned = PdfEngine.parseInlineSpans(line)
+            assertTrue("Expected non-null output for: $line", spanned.isNotEmpty())
+        }
+        val parsedMixed = PdfEngine.parseInlineSpans(edgeCases.last()).toString()
+        assertTrue(parsedMixed.contains("Section"))
+        assertTrue(parsedMixed.contains("divider"))
+        assertTrue(parsedMixed.contains("bold italic"))
+        assertTrue(parsedMixed.contains("bold"))
+        assertTrue(parsedMixed.contains("italic"))
+
+        val outDocx = tempFolder.newFile("tricky.docx")
+        DocxEngine.write(
+            outputFile = outDocx,
+            title = "Tricky ***** Title",
+            markdownContent = edgeCases.joinToString("\n"),
+            includeHeader = true,
+        )
+        val roundTripped = DocxEngine.read(outDocx)
+        assertTrue(roundTripped.plainText.contains("bold italic"))
+        assertTrue(roundTripped.plainText.contains("bold"))
+    }
+
     private fun slideXml(vararg paragraphs: String): String = buildString {
         append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
         append("""<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" """)

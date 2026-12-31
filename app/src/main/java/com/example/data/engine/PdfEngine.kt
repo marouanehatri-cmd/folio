@@ -382,7 +382,7 @@ object PdfEngine {
         return pageNumber
     }
 
-    private fun parseInlineSpans(line: String): CharSequence {
+    internal fun parseInlineSpans(line: String): CharSequence {
         val builder = SpannableStringBuilder()
         val tokenRegex = Regex("""(\*\*\*.+?\*\*\*|\*\*.+?\*\*|<u>.+?</u>|`[^`]+`|\*[^*]+\*)""")
         var cursor = 0
@@ -393,25 +393,26 @@ object PdfEngine {
             val token = match.value
             val start = builder.length
             when {
-                token.startsWith("***") && token.endsWith("***") -> {
+                token.length > 6 && token.startsWith("***") && token.endsWith("***") -> {
                     builder.append(token.substring(3, token.length - 3))
                     builder.setSpan(StyleSpan(Typeface.BOLD_ITALIC), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                token.startsWith("**") && token.endsWith("**") -> {
+                token.length > 4 && token.startsWith("**") && token.endsWith("**") -> {
                     builder.append(token.substring(2, token.length - 2))
                     builder.setSpan(StyleSpan(Typeface.BOLD), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                token.startsWith("<u>") && token.endsWith("</u>") -> {
+                token.length > 7 && token.startsWith("<u>") && token.endsWith("</u>") -> {
                     builder.append(token.substring(3, token.length - 4))
                     builder.setSpan(UnderlineSpan(), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                token.startsWith("`") && token.endsWith("`") -> {
+                token.length > 2 && token.startsWith("`") && token.endsWith("`") -> {
                     builder.append(token.substring(1, token.length - 1))
                 }
-                token.startsWith("*") && token.endsWith("*") -> {
+                token.length > 2 && token.startsWith("*") && token.endsWith("*") -> {
                     builder.append(token.substring(1, token.length - 1))
                     builder.setSpan(StyleSpan(Typeface.ITALIC), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
+                else -> builder.append(token)
             }
             cursor = match.range.last + 1
         }

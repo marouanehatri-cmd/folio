@@ -326,26 +326,27 @@ private fun formatInlineMarkdown(
             }
             val token = match.value
             when {
-                token.startsWith("***") && token.endsWith("***") ->
+                token.length > 6 && token.startsWith("***") && token.endsWith("***") ->
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)) {
                         append(token.substring(3, token.length - 3))
                     }
-                token.startsWith("**") && token.endsWith("**") ->
+                token.length > 4 && token.startsWith("**") && token.endsWith("**") ->
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                         append(token.substring(2, token.length - 2))
                     }
-                token.startsWith("<u>") && token.endsWith("</u>") ->
+                token.length > 7 && token.startsWith("<u>") && token.endsWith("</u>") ->
                     withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
                         append(token.substring(3, token.length - 4))
                     }
-                token.startsWith("`") && token.endsWith("`") ->
+                token.length > 2 && token.startsWith("`") && token.endsWith("`") ->
                     withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg)) {
                         append(token.substring(1, token.length - 1))
                     }
-                token.startsWith("*") && token.endsWith("*") ->
+                token.length > 2 && token.startsWith("*") && token.endsWith("*") ->
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                         append(token.substring(1, token.length - 1))
                     }
+                else -> append(token)
             }
             cursor = match.range.last + 1
         }

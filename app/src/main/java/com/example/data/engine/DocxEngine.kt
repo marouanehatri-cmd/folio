@@ -318,16 +318,17 @@ object DocxEngine {
             }
             val token = match.value
             when {
-                token.startsWith("***") && token.endsWith("***") ->
+                token.length > 6 && token.startsWith("***") && token.endsWith("***") ->
                     sb.append(runXml(token.substring(3, token.length - 3), bold = true, italic = true))
-                token.startsWith("**") && token.endsWith("**") ->
+                token.length > 4 && token.startsWith("**") && token.endsWith("**") ->
                     sb.append(runXml(token.substring(2, token.length - 2), bold = true))
-                token.startsWith("<u>") && token.endsWith("</u>") ->
+                token.length > 7 && token.startsWith("<u>") && token.endsWith("</u>") ->
                     sb.append(runXml(token.substring(3, token.length - 4), underline = true))
-                token.startsWith("`") && token.endsWith("`") ->
+                token.length > 2 && token.startsWith("`") && token.endsWith("`") ->
                     sb.append(runXml(token.substring(1, token.length - 1), mono = true))
-                token.startsWith("*") && token.endsWith("*") ->
+                token.length > 2 && token.startsWith("*") && token.endsWith("*") ->
                     sb.append(runXml(token.substring(1, token.length - 1), italic = true))
+                else -> sb.append(runXml(token))
             }
             cursor = match.range.last + 1
         }
